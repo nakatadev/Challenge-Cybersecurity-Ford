@@ -1,0 +1,51 @@
+# Dependencias e builds
+node_modules/
+dist/
+build/
+.expo/
+.expo-shared/
+web-build/
+coverage/
+
+# Variaveis locais e segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Logs e arquivos temporarios
+*.log
+logs/
+tmp/
+temp/
+.cache/
+
+# Sistema operacional e IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Notebooks e artefatos locais de analise
+.ipynb_checkpoints/
+*.sqlite
+*.db
+*.dump
+
+# Arquivos de apoio local e ferramentas de IA
+.codex/
+.cursor/
+.continue/
+.windsurf/
+.aider*
+chatgpt*
+claude*
+prompt*
+prompts/
+ACOES_DO_GRUPO.local.md
+

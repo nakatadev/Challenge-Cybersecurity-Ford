@@ -1,0 +1,358 @@
+openapi: 3.0.3
+info:
+  title: Ford Conecta API
+  version: 1.0.0
+  description: Contrato base das APIs com controles de seguranca da sprint de Cybersecurity.
+servers:
+  - url: https://api.fordconecta.com.br/v1
+    description: Producao
+  - url: https://homolog-api.fordconecta.com.br/v1
+    description: Homologacao
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+  - name: Clientes
+  - name: Predicoes
+  - name: Leads
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Autentica usuario e retorna tokens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login realizado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Renova token com refresh token valido.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  minLength: 32
+                  maxLength: 512
+      responses:
+        "200":
+          description: Token renovado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /clientes:
+    get:
+      tags: [Clientes]
+      summary: Lista clientes da concessionaria autorizada.
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: riscoEvasao
+          schema:
+            type: string
+            enum: [baixo, medio, alto]
+      responses:
+        "200":
+          description: Lista paginada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ClienteResumo"
+                  page:
+                    type: integer
+                  limit:
+                    type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /clientes/{clienteId}:
+    get:
+      tags: [Clientes]
+      summary: Consulta visao 360 do cliente.
+      parameters:
+        - in: path
+          name: clienteId
+          required: true
+          schema:
+            type: string
+            pattern: "^cli_[A-Za-z0-9]{8,40}$"
+      responses:
+        "200":
+          description: Cliente encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClienteDetalhe"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /predicoes:
+    post:
+      tags: [Predicoes]
+      summary: Retorna perfil e risco estimado para um veiculo/cliente.
+      parameters:
+        - $ref: "#/components/parameters/PayloadTimestamp"
+        - $ref: "#/components/parameters/PayloadSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PredicaoRequest"
+      responses:
+        "200":
+          description: Predicao calculada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PredicaoResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /leads:
+    post:
+      tags: [Leads]
+      summary: Cria lead de retencao.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadRequest"
+      responses:
+        "201":
+          description: Lead criado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  leadId:
+                    type: string
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    PayloadTimestamp:
+      in: header
+      name: X-Payload-Timestamp
+      required: false
+      schema:
+        type: string
+        format: date-time
+    PayloadSignature:
+      in: header
+      name: X-Payload-Signature
+      required: false
+      schema:
+        type: string
+        pattern: "^sha256=[a-f0-9]{64}$"
+  responses:
+    ValidationError:
+      description: Entrada invalida.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Nao autenticado.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Sem permissao.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Recurso nao encontrado.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    RateLimited:
+      description: Muitas requisicoes.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 120
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+    AuthResponse:
+      type: object
+      required: [accessToken, refreshToken, expiresIn]
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+          example: 900
+    ClienteResumo:
+      type: object
+      properties:
+        clienteId:
+          type: string
+        nome:
+          type: string
+          maxLength: 120
+        vin:
+          type: string
+          pattern: "^[A-HJ-NPR-Z0-9]{17}$"
+        modelo:
+          type: string
+          maxLength: 60
+        riscoEvasao:
+          type: string
+          enum: [baixo, medio, alto]
+    ClienteDetalhe:
+      allOf:
+        - $ref: "#/components/schemas/ClienteResumo"
+        - type: object
+          properties:
+            emailMascarado:
+              type: string
+            telefoneMascarado:
+              type: string
+            historicoManutencao:
+              type: array
+              items:
+                type: object
+                properties:
+                  data:
+                    type: string
+                    format: date
+                  tipo:
+                    type: string
+                    maxLength: 80
+    PredicaoRequest:
+      type: object
+      required: [vin, marca, modelo, versao, anoModelo]
+      additionalProperties: false
+      properties:
+        vin:
+          type: string
+          pattern: "^[A-HJ-NPR-Z0-9]{17}$"
+        marca:
+          type: string
+          minLength: 2
+          maxLength: 40
+        modelo:
+          type: string
+          minLength: 1
+          maxLength: 60
+        versao:
+          type: string
+          minLength: 1
+          maxLength: 80
+        anoModelo:
+          type: integer
+          minimum: 1990
+          maximum: 2027
+    PredicaoResponse:
+      type: object
+      properties:
+        perfil:
+          type: string
+          enum: [fiel, abandono, esquecido, economico]
+        riscoEvasao:
+          type: string
+          enum: [baixo, medio, alto]
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+    LeadRequest:
+      type: object
+      required: [clienteId, tipoAcao, prioridade]
+      additionalProperties: false
+      properties:
+        clienteId:
+          type: string
+          pattern: "^cli_[A-Za-z0-9]{8,40}$"
+        tipoAcao:
+          type: string
+          enum: [lembrete, oferta, contato_consultor]
+        prioridade:
+          type: string
+          enum: [baixa, media, alta]
+        observacao:
+          type: string
+          maxLength: 500
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        correlationId:
+          type: string
+
